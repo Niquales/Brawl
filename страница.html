@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brawl — мессенджер</title>
+  <style>
+    :root {
+      --bg-color: #0f0f13;
+      --text-main: #ffffff;
+      --text-secondary: #a0a0b0;
+      --input-bg: #252530;
+      --btn-join-bg: #33333d;
+      --btn-join-hover: #3a3a45;
+      --btn-create-bg: #4a78ff;
+      --btn-create-hover: #4066e0;
+      --card-bg: #1a1a20;
+      --switch-active: #4a78ff;
+      --border-color: #2a2a35;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .screen {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: var(--bg-color);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 55px;
+      overflow-y: auto;
+    }
+    .screen.active { display: flex; }
+
+    .nav-bar {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: var(--bg-color);
+      z-index: 10;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: #4a78ff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn:hover { text-decoration: underline; }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      padding: 0 20px 20px 20px;
+    }
+
+    .screen-title {
+      font-size: 1.9rem;
+      font-weight: 800;
+      margin: 10px 0 24px 0;
+    }
+
+    /* Главный экран */
+    .logo {
+      font-size: 3rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-align: center;
+      margin: 20px 0 30px 0;
+    }
+    .user-block {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .avatar {
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background-color: #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      color: #aaa;
+      border: 2px solid rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+    .user-info h3 { margin: 0; font-size: 1rem; }
+    .user-info p { margin: 0; font-size: 0.85rem; color: var(--text-secondary); }
+
+    /* Поля ввода */
+    .input-field {
+      width: 100%;
+      padding: 16px;
+      background-color: var(--input-bg);
+      border: none;
+      border-radius: 12px;
+      color: var(--text-main);
+      font-size: 1rem;
+      outline: none;
+      margin-bottom: 16px;
+    }
+    .input-field::placeholder { color: var(--text-secondary); }
+
+    /* Кнопки */
+    .btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-join { background-color: var(--btn-join-bg); color: var(--text-main); }
+    .btn-join:hover { background-color: var(--btn-join-hover); }
+    .btn-create { background-color: var(--btn-create-bg); color: #fff; }
+    .btn-create:hover { background-color: var(--btn-create-hover); }
+
+    .btn-group {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Список настроек */
+    .settings-list {
+      width: 100%;
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 4px 20px;
+      margin-bottom: 24px;
+    }
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 0.95rem; }
+    .setting-sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      display: block;
+    }
+
+    /* Переключатели */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px; height: 28px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #3a3a45;
+      transition: .3s;
+      border-radius: 34px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px; width: 22px;
+      left: 3px; bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--switch-active); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    /* Поле числа */
+    .limit-input {
+      width: 70px;
+      padding: 10px;
+      text-align: center;
+      background: var(--input-bg);
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 1rem;
+      font-weight: bold;
+      outline: none;
+    }
+
+    /* Экран канала */
+    .channel-title { font-size: 1.9rem; font-weight: 800; margin: 10px 0 6px 0; }
+    .channel-count { font-size: 1rem; font-weight: 600; margin-bottom: 16px; }
+
+    .search-field {
+      width: 100%;
+      padding: 12px 16px;
+      background-color: var(--input-bg);
+      border: none;
+      border-radius: 12px;
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+      margin-bottom: 16px;
+    }
+    .search-field::placeholder { color: var(--text-secondary); }
+
+    .user-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+    }
+    .user-row .avatar { width: 40px; height: 40px; font-size: 1rem; }
+    .user-row .name { flex: 1; font-size: 0.95rem; }
+    .crown { font-size: 1.1rem; }
+
+    /* Низ канала: громкость */
+    .channel-bottom {
+      position: fixed;
+      bottom: 0; left: 0;
+      width: 100%;
+      padding: 16px 20px 24px 20px;
+      background: var(--bg-color);
+      max-width: 480px;
+      margin: 0 auto;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .volume-label { font-size: 0.9rem; margin-bottom: 10px; }
+    .volume-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    input[type=range].volume {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 6px;
+      border-radius: 3px;
+      background: #3a3a45;
+      outline: none;
+    }
+    input[type=range].volume::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--switch-active);
+      cursor: pointer;
+    }
+    input[type=range].volume::-moz-range-thumb {
+      width: 18px; height: 18px;
+      border: none;
+      border-radius: 50%;
+      background: var(--switch-active);
+      cursor: pointer;
+    }
+    .volume-value {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      width: 40px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Регистрация -->
+  <div id="registerScreen" class="screen active">
+    <div class="container" style="text-align:center; margin-top: 20vh;">
+      <h1>Регистрация</h1>
+      <p style="color: var(--text-secondary);">Придумайте никнейм, чтобы войти</p>
+      <input type="text" id="nicknameInput" class="input-field" placeholder="Никнейм" style="margin-top: 24px;">
+      <button class="btn btn-create" onclick="registerUser()">Продолжить</button>
+    </div>
+  </div>
+
+  <!-- 2. Главный экран -->
+  <div id="mainScreen" class="screen">
+    <div class="container">
+      <div class="logo">Brawl</div>
+
+      <div class="user-block">
+        <div class="avatar" id="userAvatar">A</div>
+        <div class="user-info">
+          <h3 id="userName">User</h3>
+          <p>Добро пожаловать</p>
+        </div>
+      </div>
+
+      <input type="text" id="channelNumberInput" class="input-field" placeholder="Номер канала...">
+
+      <div class="btn-group">
+        <button class="btn btn-join" onclick="joinChannel()">Войти</button>
+        <button class="btn btn-create" onclick="openCreateChannel()">Создать канал</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Настройки создания канала -->
+  <div id="createChannelScreen" class="screen">
+    <div class="nav-bar">
+      <button class="nav-btn" onclick="showScreen('mainScreen')">← Отменить</button>
+      <button class="nav-btn" onclick="createChannelFromSettings()">Создать канал</button>
+    </div>
+    <div class="container">
+      <h1 class="screen-title">Настройки</h1>
+
+      <input type="text" id="channelNameInput" class="input-field" placeholder="Название канала (номер для подключения)">
+
+      <div class="settings-list">
+        <div class="setting-row">
+          <span class="setting-label">Зашифрованный канал</span>
+          <label class="switch">
+            <input type="checkbox" id="optEncrypted" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-label">Говорят только владельцы</span>
+          <label class="switch">
+            <input type="checkbox" id="optOwnerVoice">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-label">Запретить новые входы</span>
+          <label class="switch">
+            <input type="checkbox" id="optBlockJoin">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <span class="setting-label">Максимум участников</span>
+            <span class="setting-sub">0 — без ограничений</span>
+          </div>
+          <input type="number" id="optMaxUsers" class="limit-input" value="0" min="0">
+        </div>
+      </div>
+
+      <button class="btn btn-create" onclick="createChannelFromSettings()">Создать канал</button>
+    </div>
+  </div>
+
+  <!-- 4. Экран канала -->
+  <div id="channelScreen" class="screen">
+    <div class="nav-bar">
+      <button class="nav-btn" onclick="leaveChannel()">‹ Покинуть</button>
+      <button class="nav-btn" onclick="openChannelSettings()">Настройки</button>
+    </div>
+    <div class="container">
+      <h1 class="channel-title" id="channelTitle">Канал 1337</h1>
+      <div class="channel-count">Участников: 1</div>
+
+      <input type="text" class="search-field" placeholder="🔍 Искать..." oninput="filterUsers(this.value)">
+
+      <div id="userList">
+        <div class="user-row" data-name="Andrew_Wilderio">
+          <div class="avatar" id="ownerAvatarInChannel">A</div>
+          <span class="name" id="ownerNameInChannel">Andrew_Wilderio</span>
+          <span class="crown">👑</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="channel-bottom">
+      <div class="volume-label">Общая громкость:</div>
+      <div class="volume-row">
+        <input type="range" class="volume" id="volumeSlider" min="0" max="100" value="0" oninput="updateVolume(this.value)">
+        <span class="volume-value" id="volumeValue">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---- Управление экранами ----
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    // ---- Регистрация ----
+    function registerUser() {
+      const nickname = document.getElementById('nicknameInput').value.trim();
+      if (!nickname) {
+        document.getElementById('nicknameInput').style.border = '2px solid #e05555';
+        return;
+      }
+      localStorage.setItem('userNickname', nickname);
+      applyNickname(nickname);
+      showScreen('mainScreen');
+    }
+
+    function applyNickname(nickname) {
+      document.getElementById('userAvatar').textContent = nickname.charAt(0).toUpperCase();
+      document.getElementById('userName').textContent = nickname;
+      document.getElementById('ownerAvatarInChannel').textContent = nickname.charAt(0).toUpperCase();
+      document.getElementById('ownerNameInChannel').textContent = nickname;
+    }
+
+    // ---- Создание канала ----
+    function openCreateChannel() {
+      // Если канала ещё нет — начинаем с настроек
+      showScreen('createChannelScreen');
+    }
+
+    function createChannelFromSettings() {
+      const name = document.getElementById('channelNameInput').value.trim() || '1337';
+      const settings = {
+        encrypted: document.getElementById('optEncrypted').checked,
+        ownerVoice: document.getElementById('optOwnerVoice').checked,
+        blockJoin: document.getElementById('optBlockJoin').checked,
+        maxUsers: document.getElementById('optMaxUsers').value
+      };
+
+      localStorage.setItem('channelData', JSON.stringify({ name, settings }));
+      enterChannel(name);
+    }
+
+    function enterChannel(name) {
+      document.getElementById('channelTitle').textContent = 'Канал ' + name;
+      showScreen('channelScreen');
+    }
+
+    // ---- Вход по номеру ----
+    function joinChannel() {
+      const value = document.getElementById('channelNumberInput').value.trim();
+      if (!value) {
+        document.getElementById('channelNumberInput').style.border = '2px solid #e05555';
+        return;
+      }
+      // Пока канал ищется локально: если совпадает с созданным — входим
+      const saved = localStorage.getItem('channelData');
+      if (saved) {
+        const data = JSON.parse(saved);
+        if (data.name === value) {
+          enterChannel(data.name);
+          return;
+        }
+      }
+      alert('Канал "' + value + '" не найден. Пока можно войти только в канал, созданный в этом браузере.');
+    }
+
+    // ---- Канал: громкость и выход ----
+    function updateVolume(v) {
+      document.getElementById('volumeValue').textContent = v + '%';
+    }
+
+    function leaveChannel() {
+      showScreen('mainScreen');
+    }
+
+    function openChannelSettings() {
+      const saved = localStorage.getItem('channelData');
+      if (saved) {
+        const data = JSON.parse(saved);
+        document.getElementById('channelNameInput').value = data.name;
+        document.getElementById('optEncrypted').checked = data.settings.encrypted;
+        document.getElementById('optOwnerVoice').checked = data.settings.ownerVoice;
+        document.getElementById('optBlockJoin').checked = data.settings.blockJoin;
+        document.getElementById('optMaxUsers').value = data.settings.maxUsers;
+      }
+      showScreen('createChannelScreen');
+    }
+
+    function filterUsers(query) {
+      const q = query.toLowerCase();
+      document.querySelectorAll('#userList .user-row').forEach(row => {
+        const name = row.dataset.name.toLowerCase();
+        row.style.display = name.includes(q) ? 'flex' : 'none';
+      });
+    }
+
+    // ---- Автозагрузка ----
+    window.onload = function() {
+      const nick = localStorage.getItem('userNickname');
+      if (nick) {
+        applyNickname(nick);
+        showScreen('mainScreen');
+      }
+    };
+  </script>
+</body>
+</html>
